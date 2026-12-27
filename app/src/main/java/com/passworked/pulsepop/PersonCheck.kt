@@ -22,6 +22,7 @@ internal class PersonCheck(context: Context) : AutoCloseable {
     private val maskBits = BooleanArray(65536)
     private val confidence = FloatArray(17)
     private val history = PersonHistory()
+    private val partial = PersonHistory(required = 3)
 
     init {
         require(net.getInputTensor(0).shape().contentEquals(intArrayOf(1,192,192,3)))
@@ -31,6 +32,7 @@ internal class PersonCheck(context: Context) : AutoCloseable {
     }
     fun filter(rgb: IntArray, lens: Lens, proposals: List<Mask>): List<Mask> {
         val passed = ArrayList<Mask>()
+        val sustained = ArrayList<Mask>()
         for (item in proposals) {
             if (item.label != PERSON || item.pixels.size < 144) continue
             var x0=255; var y0=255; var x1=0; var y1=0
@@ -72,10 +74,16 @@ internal class PersonCheck(context: Context) : AutoCloseable {
                 }
                 confidence[i] = if (inside) pose[3*i+2] else 0f
             }
-            if (poseEvidence(confidence)) passed.add(item)
+            val strongPose = poseEvidence(confidence)
+            if (strongPose) passed.add(item)
+            // A side view may show only one shoulder and part of the head.
+            // Require more frames, overlapping masks and stronger segmentation.
+            if (strongPose || partialEvidence(item.confidence,confidence)) sustained.add(item)
             if (passed.size == SLOTS) break
         }
-        return history.confirm(passed)
+        val full = history.confirm(passed)
+        val side = partial.confirm(sustained)
+        return full + side.filterNot { other -> full.any { it === other } }
     }
     override fun close() = net.close()
 }
@@ -90,19 +98,36 @@ internal fun poseEvidence(confidence: FloatArray): Boolean {
         (face >= 3 && (0..4).count { confidence[it] >= .60f } >= 2)
 }
 
-/** Require a second independently segmented and verified frame. Match by pixel overlap. */
-internal class PersonHistory {
+internal fun partialEvidence(score: Float, confidence: FloatArray): Boolean {
+    if (confidence.size != 17 || confidence.any { !it.isFinite() }) return false
+    val decent = confidence.count { it >= .20f }
+    return (score >= .64f && decent >= 2 && confidence.max() >= .30f) ||
+        (score >= .80f && decent >= 1)
+}
+
+/** Track evidence across independently inferred frames, without retaining camera images. */
+internal class PersonHistory(private val required: Int = 2) {
+    private val runs = IntArray(SLOTS)
     private val previous = ByteArray(65536)
     private val sizes = IntArray(SLOTS)
     fun confirm(items: List<Mask>): List<Mask> {
-        val accepted = items.take(SLOTS).filter { mask ->
+        val lengths = IntArray(SLOTS)
+        val taken = BooleanArray(SLOTS)
+        val accepted = items.take(SLOTS).filterIndexed { index,mask ->
             val matches = IntArray(SLOTS)
             for (p in mask.pixels) {
                 val slot = previous[p].toInt()-1
                 if (slot >= 0) matches[slot]++
             }
-            matches.indices.any { i -> matches[i] > min(mask.pixels.size,sizes[i]) * .30f }
+            val best = matches.indices.filterNot { taken[it] }.maxByOrNull { matches[it] }
+            val hit = best != null && matches[best] > max(mask.pixels.size,sizes[best]) * .25f
+            lengths[index] = if (hit) {
+                taken[best] = true
+                min(runs[best]+1,required)
+            } else 1
+            lengths[index] >= required
         }
+        lengths.copyInto(runs)
         previous.fill(0)
         items.take(SLOTS).forEachIndexed { i,item ->
             sizes[i]=item.pixels.size

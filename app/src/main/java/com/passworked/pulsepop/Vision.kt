@@ -50,7 +50,7 @@ internal class Vision(private val scope: CoroutineScope, private val sensors: Se
                                         val now = nowMs()
                                         if (now-lastLog >= 3000 || people.size != previous) {
                                             val edges = people.sumOf { it.cutout?.edges?.size ?: 0 }
-                                            Log.i(TAG,"people frame=$frameCount detected=${instances.size} confirmed=${accepted.size} tracked=${tracked.size} projected=${people.size} edgeVertices=$edges ms=${now-start}")
+                                            Log.i(TAG,"people frame=$frameCount detected=${instances.size} confidence=${instances.firstOrNull()?.confidence ?: 0f} confirmed=${accepted.size} tracked=${tracked.size} projected=${people.size} edgeVertices=$edges ms=${now-start}")
                                             lastLog = now
                                             previous = people.size
                                         }

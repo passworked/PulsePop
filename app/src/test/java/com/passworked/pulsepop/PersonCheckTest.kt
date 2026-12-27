@@ -30,4 +30,19 @@ class PersonCheckTest {
         assertTrue(gate.confirm(emptyList()).isEmpty())
         assertTrue(gate.confirm(listOf(far)).isEmpty())
     }
+
+    @Test fun sideViewNeedsPersistentEvidenceAndCannotBeDuplicated() {
+        val gate = PersonHistory(3)
+        val weak = FloatArray(17)
+        weak[5]=.35f; weak[3]=.22f
+        assertTrue(partialEvidence(.82f,weak))
+        assertFalse(partialEvidence(.42f,weak))
+        assertFalse(partialEvidence(.99f,FloatArray(17)))
+        val mask = Mask(IntArray(800){it+50},PERSON,.77f)
+        assertTrue(gate.confirm(listOf(mask)).isEmpty())
+        assertTrue(gate.confirm(listOf(mask)).isEmpty())
+        assertEquals(1,gate.confirm(listOf(mask,mask)).size)
+        assertTrue(gate.confirm(emptyList()).isEmpty())
+        assertTrue(gate.confirm(listOf(mask)).isEmpty())
+    }
 }
