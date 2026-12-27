@@ -1,0 +1,203 @@
+{
+  "contractVersion": 1,
+  "packageName": "com.passworked.pulsepop",
+  "components": [
+    {
+      "contractId": "attachment:4d49b079ce4d5dce",
+      "semanticAnchor": "4d49b079ce4d5dce",
+      "kind": "attachment",
+      "source": {
+        "file": "app/src/main/java/com/passworked/pulsepop/content/HomeStage.kt",
+        "line": 34,
+        "endLine": 36,
+        "symbol": "HomeStage"
+      },
+      "semanticId": "game.readout",
+      "label": "脉冲爆破战况",
+      "runtimeSelector": {
+        "semanticId": "game.readout"
+      },
+      "stateSources": [
+        "value"
+      ],
+      "actions": [
+        {
+          "key": "click",
+          "parameters": []
+        }
+      ],
+      "binding": {
+        "kind": "spatial",
+        "ownerExpression": "readout",
+        "sdkComponentDeclaration": true,
+        "sdkActionRegistration": true,
+        "actionHandlers": [
+          {
+            "key": "click",
+            "body": "{ session.switchMode() }",
+            "symbols": [
+              "HomeStage"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "contractId": "entity:554ff2cfb27ae435",
+      "semanticAnchor": "554ff2cfb27ae435",
+      "kind": "entity",
+      "source": {
+        "file": "app/src/main/java/com/passworked/pulsepop/Display.kt",
+        "line": 150,
+        "endLine": 150,
+        "symbol": "attach"
+      },
+      "semanticId": "target.one",
+      "label": "物品 1",
+      "runtimeSelector": {
+        "semanticId": "target.one"
+      },
+      "stateSources": [
+        "value"
+      ],
+      "actions": [],
+      "binding": {
+        "kind": "spatial",
+        "ownerExpression": "target1",
+        "sdkComponentDeclaration": true,
+        "sdkActionRegistration": true
+      }
+    },
+    {
+      "contractId": "entity:fac9794b926f4080",
+      "semanticAnchor": "fac9794b926f4080",
+      "kind": "entity",
+      "source": {
+        "file": "app/src/main/java/com/passworked/pulsepop/Display.kt",
+        "line": 153,
+        "endLine": 153,
+        "symbol": "attach"
+      },
+      "semanticId": "target.two",
+      "label": "物品 2",
+      "runtimeSelector": {
+        "semanticId": "target.two"
+      },
+      "stateSources": [
+        "value"
+      ],
+      "actions": [],
+      "binding": {
+        "kind": "spatial",
+        "ownerExpression": "target2",
+        "sdkComponentDeclaration": true,
+        "sdkActionRegistration": true
+      }
+    },
+    {
+      "contractId": "entity:838191b3992a2ef1",
+      "semanticAnchor": "838191b3992a2ef1",
+      "kind": "entity",
+      "source": {
+        "file": "app/src/main/java/com/passworked/pulsepop/Display.kt",
+        "line": 156,
+        "endLine": 156,
+        "symbol": "attach"
+      },
+      "semanticId": "target.three",
+      "label": "物品 3",
+      "runtimeSelector": {
+        "semanticId": "target.three"
+      },
+      "stateSources": [
+        "value"
+      ],
+      "actions": [],
+      "binding": {
+        "kind": "spatial",
+        "ownerExpression": "target3",
+        "sdkComponentDeclaration": true,
+        "sdkActionRegistration": true
+      }
+    },
+    {
+      "contractId": "entity:6a7b5e966db1230b",
+      "semanticAnchor": "6a7b5e966db1230b",
+      "kind": "entity",
+      "source": {
+        "file": "app/src/main/java/com/passworked/pulsepop/Display.kt",
+        "line": 159,
+        "endLine": 159,
+        "symbol": "attach"
+      },
+      "semanticId": "target.four",
+      "label": "物品 4",
+      "runtimeSelector": {
+        "semanticId": "target.four"
+      },
+      "stateSources": [
+        "value"
+      ],
+      "actions": [],
+      "binding": {
+        "kind": "spatial",
+        "ownerExpression": "target4",
+        "sdkComponentDeclaration": true,
+        "sdkActionRegistration": true
+      }
+    },
+    {
+      "contractId": "entity:c0743a7df2677a8b",
+      "semanticAnchor": "c0743a7df2677a8b",
+      "kind": "entity",
+      "source": {
+        "file": "app/src/main/java/com/passworked/pulsepop/Display.kt",
+        "line": 162,
+        "endLine": 162,
+        "symbol": "attach"
+      },
+      "semanticId": "target.five",
+      "label": "物品 5",
+      "runtimeSelector": {
+        "semanticId": "target.five"
+      },
+      "stateSources": [
+        "value"
+      ],
+      "actions": [],
+      "binding": {
+        "kind": "spatial",
+        "ownerExpression": "target5",
+        "sdkComponentDeclaration": true,
+        "sdkActionRegistration": true
+      }
+    },
+    {
+      "contractId": "entity:0854d8344315eb62",
+      "semanticAnchor": "0854d8344315eb62",
+      "kind": "entity",
+      "source": {
+        "file": "app/src/main/java/com/passworked/pulsepop/Display.kt",
+        "line": 165,
+        "endLine": 165,
+        "symbol": "attach"
+      },
+      "semanticId": "target.six",
+      "label": "物品 6",
+      "runtimeSelector": {
+        "semanticId": "target.six"
+      },
+      "stateSources": [
+        "value"
+      ],
+      "actions": [],
+      "binding": {
+        "kind": "spatial",
+        "ownerExpression": "target6",
+        "sdkComponentDeclaration": true,
+        "sdkActionRegistration": true
+      }
+    }
+  ],
+  "unresolved": []
+}
