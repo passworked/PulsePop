@@ -11,7 +11,6 @@ internal class Session(private val activity: Activity?, private val scope: Corou
     val display = Display()
     private val game = Game()
     private val sensors = Sensors()
-    private val room = Room(scope)
     private val vision = Vision(scope,sensors)
     private val flash = Flash(display.root)
     private var current: Frame? = null
@@ -25,7 +24,6 @@ internal class Session(private val activity: Activity?, private val scope: Corou
     private var side = 1
     private var note = ""
     private var noteUntil = 0L
-    private var pendingMark: Job? = null
     private val sound = SoundPool.Builder().setMaxStreams(5).setAudioAttributes(
         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
@@ -69,9 +67,7 @@ internal class Session(private val activity: Activity?, private val scope: Corou
     fun pause() {
         if (!active) return
         active = false
-        pendingMark?.cancel()
         vision.stop()
-        room.stop()
         flash.reset()
         sensors.stop()
         display.reset()
@@ -90,20 +86,13 @@ internal class Session(private val activity: Activity?, private val scope: Corou
         granted = activity.allows(SPACE)
         if (activity.allows(EYES)) sensors.enableEyes()
         if (activity != null && activity.allows(CAMERA) && !practice) {
-            vision.start(activity) { game.observe(it,nowMs()) }
+            vision.start(activity) { game.observePeople(it,nowMs()) }
         } else vision.stop()
-        if (granted && !practice) {
-            room.start({ current?.view?.ray }) { scan ->
-                if (nowMs()-vision.last > 1800 || game.targets.none { it?.box?.cutout != null }) {
-                    game.observe(scan.candidates,scan.time)
-                }
-            }
-        } else room.stop()
     }
 
     fun switchMode(): Boolean {
         val view = current?.view?.ray ?: return false
-        pendingMark?.cancel()
+        flash.reset()
         practice = !practice
         display.reset()
         focused = null
@@ -113,48 +102,21 @@ internal class Session(private val activity: Activity?, private val scope: Corou
         Log.i(TAG,"practice=$practice")
         return true
     }
-    private fun mark(ray: Ray, now: Long) {
+    private fun rescan(now: Long) {
         if (practice) { game.practice(current!!.view.ray,now); return }
-        val existing = game.aim(ray,null)?.target
-        if (existing?.kind == Kind.MARK) {
-            game.targets[existing.slot] = null
-            notify("标记已移除")
-            return
+        if (!activity.allows(CAMERA)) { request(); return }
+        if (vision.error || now-vision.last > 2500) {
+            vision.stop()
+            permissions()
         }
-        if (!granted) { request(); return }
-        val scan = room.latest
-        if (scan == null || scan.faces.isEmpty() || now-scan.time > 2000) {
-            notify("还没有网格，请缓慢扫过物品")
-            return
-        }
-        if (existing != null) { notify("物品已有血条"); return }
-        pendingMark?.cancel()
-        pendingMark = scope.launch {
-            val at = withContext(Dispatchers.Default) { ray.nearest(scan.faces)?.let { ray.at(it) } }
-            val eye = current?.view?.ray?.origin ?: return@launch
-            when {
-                at == null || (at-eye).length() !in .35f..3.5f -> notify("请对准附近已扫描的实物表面")
-                game.mark(at,nowMs()) -> notify("已补标 · 再按 A / X 移除")
-                else -> notify("已有标记或目标已满")
-            }
-        }
+        notify("正在扫描人物轮廓")
     }
 
     private fun fire(hand: Ray, frame: Frame, now: Long) {
         val lock = game.aim(hand,frame.gaze,focused)
         val t = lock?.target
         val burst = game.fire(t,now)
-        if (t != null) {
-            val box = t.box
-            val points = box.cutout?.vertices
-            if (points != null) flash.show(points,now)
-            else if (t.kind != Kind.PRACTICE) room.latest?.let { scan ->
-                scope.launch {
-                    val clipped = withContext(Dispatchers.Default) { surface(box,scan.faces,frame.view.ray.origin) }
-                    if (active && !practice && nowMs()-now < 100) flash.show(clipped,nowMs())
-                }
-            }
-        }
+        t?.box?.cutout?.vertices?.let { flash.show(it,now) }
         display.shot(hand,t,burst,now)
         val effect = when { burst -> 2; t != null -> 1; else -> 0 }
         sounds.getOrNull(effect)?.let { sound.play(it,.52f,.52f,1,0,1f) }
@@ -174,7 +136,11 @@ internal class Session(private val activity: Activity?, private val scope: Corou
         }
         val frame = sensors.frame(now)
         current = frame
-        if (frame == null) { hint = "请戴好头显，等待定位"; return }
+        if (frame == null) {
+            flash.reset()
+            hint = "请戴好头显，等待定位"
+            return
+        }
         game.tick(now)
         while (true) {
             val p = sensors.poll() ?: break
@@ -183,7 +149,7 @@ internal class Session(private val activity: Activity?, private val scope: Corou
             when (p.action) {
                 Action.MODE -> switchMode()
                 Action.ACCESS -> if (!granted || !activity.allows(EYES) || !activity.allows(CAMERA)) request()
-                Action.MARK -> frame.hand(side)?.let { mark(it,now) }
+                Action.MARK -> rescan(now)
                 Action.FIRE -> frame.hand(side)?.let { fire(it,frame,now) }
             }
         }
@@ -191,25 +157,34 @@ internal class Session(private val activity: Activity?, private val scope: Corou
         val hand = frame.hand(side)
         val lock = hand?.let { game.aim(it,frame.gaze,focused) }
         focused = lock?.target
+        var visible = 0
+        var estimated = false
+        game.targets.forEachIndexed { slot, target ->
+            val cutout = target?.takeIf { it.visible }?.box?.cutout
+            if (cutout != null) {
+                visible++
+                if (cutout.estimated) estimated = true
+            }
+            flash.outline(slot,cutout?.edges,target != null && target === focused)
+        }
         display.draw(frame,game,hand,lock,now)
         score = game.score
         streak = game.streak
         gaze = frame.gaze != null
         val update = when {
             now < noteUntil -> note
-            !granted && !activity.allows(CAMERA) && !practice -> "握把键请求授权 · 按下摇杆练习"
-            hand == null -> "请连接手柄，保持在追踪范围内"
             practice -> "按下摇杆返回实景 · A / X 重置"
-            vision.error && !granted -> "相机暂不可用 · 按下摇杆练习"
-            room.fault && now-vision.last > 1800 -> "空间数据暂不可用 · 按下摇杆练习"
+            !activity.allows(CAMERA) -> "请按握把键允许相机 · 摇杆练习"
+            vision.error || (now-readyAt > 5000 && now-vision.last > 3000) -> "人物识别暂停 · A / X 重新连接"
+            vision.last == 0L -> "正在启动人物识别"
             lock?.assisted == true -> "眼追已锁定 · 扣动扳机"
-            lock?.target?.kind == Kind.MARK -> "扳机射击 · A / X 移除标记"
-            lock != null -> "已锁定 · 扣动扳机"
-            game.targets.any { it?.visible == true } -> "瞄准血条下方的物品，扣动扳机"
-            now / 4800 % 2 == 0L -> "缓慢扫过桌面 · A / X 可补标"
-            !activity.allows(CAMERA) -> "按握把键开启相机自动抠像"
-            vision.error -> "相机不可用 · 空间网格扫描中"
-            else -> "看向桌面小物 · 按下摇杆练习"
+            lock != null -> "轮廓已锁定 · 扣动扳机"
+            visible > 0 && hand == null -> "已抠出 ${visible} 人 · 请连接手柄"
+            visible > 0 && estimated -> "已抠出 ${visible} 人 · 距离估算中"
+            visible > 0 -> "已抠出 ${visible} 人 · 青色轮廓表示锁定"
+            game.targets.any { it?.hp == 0 } -> "已击破 · 等待重生"
+            vision.count > 0 -> "已发现人物 · 正在定位"
+            else -> "未发现人物 · 请让同伴进入视野"
         }
         if (update != hint || now >= stateAt) {
             hint = update

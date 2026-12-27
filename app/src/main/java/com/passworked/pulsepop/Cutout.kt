@@ -3,7 +3,8 @@ package com.passworked.pulsepop
 import kotlin.math.*
 
 /** A foreground silhouette, expressed as horizontal pixel runs at the measured surface depth. */
-internal class Cutout(val label: Int, val tint: V, val vertices: List<V>) {
+internal class Cutout(val label: Int, val tint: V, val vertices: List<V>,
+                      val edges: List<V> = emptyList(), val estimated: Boolean = false) {
     // A direct controller shot must land on the same surface used by the white flash.
     // Defer building triangle references until the first ray passes the broad phase.
     private val faces by lazy(LazyThreadSafetyMode.NONE) {
@@ -14,18 +15,22 @@ internal class Cutout(val label: Int, val tint: V, val vertices: List<V>) {
         val toItem = box.center - ray.origin
         val projection = toItem.dot(ray.dir)
         if (projection < -radius || (toItem-ray.dir*projection).length() > radius) return null
-        return ray.nearest(faces,4f)
+        return ray.nearest(faces,6f)
     }
 
     companion object {
         fun build(mask: Mask, rgb: IntArray, depth: FloatArray, lens: Lens, project: (V) -> V): Candidate? {
-            if (mask.pixels.size !in 26..18000) return null
+            val person = mask.label == PERSON
+            if (rgb.size != 65536 || depth.size != 4096 || !lens.valid()) return null
+            if (mask.pixels.size !in 26..(if (person) 65536 else 18000)) return null
+            val far = if (person) 5f else 3.65f
             var x0 = 255; var x1 = 0; var y0 = 255; var y1 = 0
             var red = 0; var green = 0; var blue = 0
             val bits = BooleanArray(65536)
             val zSamples = FloatArray(mask.pixels.size)
             var count = 0
             for (i in mask.pixels) {
+                if (i !in bits.indices) return null
                 val x = i and 255
                 val y = i shr 8
                 x0 = min(x0,x); x1 = max(x1,x)
@@ -35,14 +40,19 @@ internal class Cutout(val label: Int, val tint: V, val vertices: List<V>) {
                 green += rgb[i] shr 8 and 255
                 blue += rgb[i] and 255
                 val distance = depth[(y/4)*64+x/4]
-                if (distance in .24f..3.65f) zSamples[count++] = distance
+                if (distance in .24f..far) zSamples[count++] = distance
             }
-            if (count < 10 || x1-x0 < 3 || y1-y0 < 3) return null
+            if (x1-x0 < 3 || y1-y0 < 3 || (!person && count < 10)) return null
             zSamples.sort(0,count)
-            val z = zSamples[count*2/5]
+            // Keep an actual segmented person visible during a stereo dropout. In this
+            // case only range is estimated, never presence, identity or contour.
+            val estimate = person && count < max(10,mask.pixels.size/25)
+            val z = if (estimate) 2f else zSamples[count*2/5]
             val w = (x1-x0+1)*z/lens.fx
             val h = (y1-y0+1)*z/lens.fy
-            if (max(w,h) !in .032f.. .46f || min(w,h) < .014f) return null
+            if (person) {
+                if (min(w,h) < .027f || max(w,h) < .075f) return null
+            } else if (max(w,h) !in .032f.. .46f || min(w,h) < .014f) return null
             val middle = lens.unproject((x0+x1)*.5f,(y0+y1)*.5f,z)
             val center = project(middle)
             val tint = V(red.toFloat(),green.toFloat(),blue.toFloat()) / (mask.pixels.size * 255f)
@@ -50,8 +60,11 @@ internal class Cutout(val label: Int, val tint: V, val vertices: List<V>) {
             // Keep holes and concavities. The per-row surface follows valid local stereo depths.
             val slab = min(.075f, max(w,h)*.32f)
             fun point(x: Int, y: Int): V {
+                // A single optical plane keeps the silhouette contiguous across
+                // missing stereo samples on clothes and depth discontinuities.
+                if (person) return project(lens.unproject(x-.5f,y-.5f,z-.012f))
                 val measured = depth[(y/4).coerceIn(0,63)*64+(x/4).coerceIn(0,63)]
-                val d = if (measured in .24f..3.65f && abs(measured-z) <= slab) measured else z
+                val d = if (measured in .24f..far && abs(measured-z) <= slab) measured else z
                 return project(lens.unproject(x-.5f,y-.5f,d-.004f))
             }
             for (y in y0..y1) {
@@ -68,7 +81,10 @@ internal class Cutout(val label: Int, val tint: V, val vertices: List<V>) {
                 }
             }
             val thickness = min(w,h).coerceIn(.035f,.13f)
-            return Candidate(center,V(max(w,.033f),max(h,.033f),thickness),Cutout(mask.label,tint,vertices))
+            val edges = if (person) silhouetteEdges(bits,(z*1.35f/lens.fx).coerceIn(.003f,.035f),::point)
+                else emptyList()
+            return Candidate(center,V(max(w,.033f),max(h,.033f),thickness),
+                Cutout(mask.label,tint,vertices,edges,estimate))
         }
     }
 }

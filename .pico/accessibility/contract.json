@@ -43,8 +43,8 @@
       }
     },
     {
-      "contractId": "entity:554ff2cfb27ae435",
-      "semanticAnchor": "554ff2cfb27ae435",
+      "contractId": "entity:058a53edd6d3d7be",
+      "semanticAnchor": "058a53edd6d3d7be",
       "kind": "entity",
       "source": {
         "file": "app/src/main/java/com/passworked/pulsepop/Display.kt",
@@ -53,7 +53,7 @@
         "symbol": "attach"
       },
       "semanticId": "target.one",
-      "label": "物品 1",
+      "label": "玩家轮廓 1",
       "runtimeSelector": {
         "semanticId": "target.one"
       },
@@ -69,8 +69,8 @@
       }
     },
     {
-      "contractId": "entity:fac9794b926f4080",
-      "semanticAnchor": "fac9794b926f4080",
+      "contractId": "entity:48b1126f27628196",
+      "semanticAnchor": "48b1126f27628196",
       "kind": "entity",
       "source": {
         "file": "app/src/main/java/com/passworked/pulsepop/Display.kt",
@@ -79,7 +79,7 @@
         "symbol": "attach"
       },
       "semanticId": "target.two",
-      "label": "物品 2",
+      "label": "玩家轮廓 2",
       "runtimeSelector": {
         "semanticId": "target.two"
       },
@@ -95,8 +95,8 @@
       }
     },
     {
-      "contractId": "entity:838191b3992a2ef1",
-      "semanticAnchor": "838191b3992a2ef1",
+      "contractId": "entity:cbb985819d3ea1da",
+      "semanticAnchor": "cbb985819d3ea1da",
       "kind": "entity",
       "source": {
         "file": "app/src/main/java/com/passworked/pulsepop/Display.kt",
@@ -105,7 +105,7 @@
         "symbol": "attach"
       },
       "semanticId": "target.three",
-      "label": "物品 3",
+      "label": "玩家轮廓 3",
       "runtimeSelector": {
         "semanticId": "target.three"
       },
@@ -121,8 +121,8 @@
       }
     },
     {
-      "contractId": "entity:6a7b5e966db1230b",
-      "semanticAnchor": "6a7b5e966db1230b",
+      "contractId": "entity:2e9c106182528873",
+      "semanticAnchor": "2e9c106182528873",
       "kind": "entity",
       "source": {
         "file": "app/src/main/java/com/passworked/pulsepop/Display.kt",
@@ -131,7 +131,7 @@
         "symbol": "attach"
       },
       "semanticId": "target.four",
-      "label": "物品 4",
+      "label": "玩家轮廓 4",
       "runtimeSelector": {
         "semanticId": "target.four"
       },
@@ -147,8 +147,8 @@
       }
     },
     {
-      "contractId": "entity:c0743a7df2677a8b",
-      "semanticAnchor": "c0743a7df2677a8b",
+      "contractId": "entity:6c4eaaa4fa72265b",
+      "semanticAnchor": "6c4eaaa4fa72265b",
       "kind": "entity",
       "source": {
         "file": "app/src/main/java/com/passworked/pulsepop/Display.kt",
@@ -157,7 +157,7 @@
         "symbol": "attach"
       },
       "semanticId": "target.five",
-      "label": "物品 5",
+      "label": "玩家轮廓 5",
       "runtimeSelector": {
         "semanticId": "target.five"
       },
@@ -173,8 +173,8 @@
       }
     },
     {
-      "contractId": "entity:0854d8344315eb62",
-      "semanticAnchor": "0854d8344315eb62",
+      "contractId": "entity:0ca182f1571df076",
+      "semanticAnchor": "0ca182f1571df076",
       "kind": "entity",
       "source": {
         "file": "app/src/main/java/com/passworked/pulsepop/Display.kt",
@@ -183,7 +183,7 @@
         "symbol": "attach"
       },
       "semanticId": "target.six",
-      "label": "物品 6",
+      "label": "玩家轮廓 6",
       "runtimeSelector": {
         "semanticId": "target.six"
       },

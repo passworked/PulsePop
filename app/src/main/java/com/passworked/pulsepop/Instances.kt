@@ -10,6 +10,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import org.tensorflow.lite.Interpreter
 
+internal const val PERSON = 0
 private const val FRAME = 256
 private const val SIDE = 320
 private const val PROTO = 80
@@ -34,7 +35,7 @@ private class Axis(src: Int, dst: Int, span: Float = src.toFloat(), start: Float
 
 /** One instance per camera worker. Do not enqueue old frames while inference is busy. */
 internal class Instances(context: Context) : AutoCloseable {
-    private var sequence = 0
+
     private val model = context.assets.open("yolo11n-seg.tflite").use { stream ->
         val bytes = stream.readBytes()
         ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).apply {
@@ -52,8 +53,7 @@ internal class Instances(context: Context) : AutoCloseable {
         runner.getOutputIndex("Identity") to boxes,
         runner.getOutputIndex("Identity_1") to masks
     )
-    private var resize = Axis(FRAME, SIDE)
-    private var crop = FRAME
+    private val resize = Axis(FRAME, SIDE)
     private var height = SIDE
     private var vertical = resize
     private var closed = false
@@ -67,12 +67,9 @@ internal class Instances(context: Context) : AutoCloseable {
         // Rectified VST is resampled to a square by the SDK. Restore optical aspect
         // ratio before inference, and undo the padding for BOTH boxes and mask logits.
         val rows = (SIDE * lens.fx / lens.fy).roundToInt().coerceIn(SIDE/2,SIDE)
-        val scan = if (sequence++ % 3 == 1) 160 else FRAME
-        if (rows != height || crop != scan) {
-            crop = scan
-            resize = Axis(FRAME, SIDE, crop.toFloat(), (FRAME-crop)*.5f)
+        if (rows != height) {
             height = rows
-            vertical = Axis(FRAME, height, crop.toFloat(), (FRAME-crop)*.5f)
+            vertical = Axis(FRAME, height)
             data.fill(114f/255f)
         }
         val pad = (SIDE-height)/2
@@ -102,7 +99,7 @@ internal class Instances(context: Context) : AutoCloseable {
         boxes.rewind()
         masks.rewind()
         runner.runForMultipleInputsOutputs(args, outputs)
-        return decoder.decode(height).mapNotNull { it.fromCrop(crop) }
+        return decoder.decode(height)
     }
 
     @Synchronized
@@ -114,7 +111,7 @@ internal class Instances(context: Context) : AutoCloseable {
     }
 }
 
-/** COCO labels are zero based. Only explicitly allowed handheld and tabletop classes survive. */
+/** COCO labels are zero based. Keep only person instances, including partial bodies at the frame edges. */
 internal class MaskDecoder {
     val head = FloatArray((4 + CLASSES + CHANNELS) * ANCHORS)
     val proto = FloatArray(CHANNELS * PROTO * PROTO)
@@ -140,11 +137,6 @@ internal class MaskDecoder {
         }
     }
 
-    private fun allowed(id: Int) = when (id) {
-        32, in 39..55, 58, in 63..67, in 73..79 -> true
-        else -> false
-    }
-
     fun decode(rows: Int = SIDE): List<Mask> {
         val topPad = (SIDE-rows)/2
         if (rows != activeRows) {
@@ -153,7 +145,7 @@ internal class MaskDecoder {
         }
         fun unpad(y: Float) = (y*SIDE - topPad*FRAME)/rows
         // Find each anchor's highest score across *all* classes before applying the allowlist.
-        score.fill(0.19f)
+        score.fill(0.32f)
         label.fill(-1)
         for (c in 0 until CLASSES) {
             val offset = (4 + c) * ANCHORS
@@ -167,7 +159,7 @@ internal class MaskDecoder {
         }
         val candidates = ArrayList<Box>()
         for (i in 0 until ANCHORS) {
-            if (!allowed(label[i])) continue
+            if (label[i] != PERSON) continue
             val cx = head[i]
             val cy = head[ANCHORS + i]
             val width = head[2 * ANCHORS + i]
@@ -181,7 +173,7 @@ internal class MaskDecoder {
             val y1 = ceil(unpad((cy + height * 0.5f) * scale)).toInt().coerceIn(0, FRAME)
             if (x1 - x0 < 4 || y1 - y0 < 4) continue
             val box = Box(i, label[i], score[i], x0, y0, x1, y1)
-            if (box.area in 28..24576) candidates.add(box)
+            if (box.area in 72..(FRAME*FRAME)) candidates.add(box)
         }
         candidates.sortByDescending { it.score }
         val picked = ArrayList<Box>(12)
@@ -229,23 +221,4 @@ internal class MaskDecoder {
         if (n < 20 || n < box.area * 0.08f) return null
         return Mask(pixels.copyOf(n), box.label, box.score)
     }
-}
-
-/** Return enlarged detections to the original depth grid. Ignore clipped detections. */
-internal fun Mask.fromCrop(side: Int): Mask? {
-    if (side == FRAME) return this
-    val start = (FRAME-side)/2
-    val seen = BooleanArray(side*side)
-    val out = IntArray(pixels.size)
-    var n = 0
-    for (p in pixels) {
-        val x = (p%FRAME)*side/FRAME
-        val y = (p/FRAME)*side/FRAME
-        if (x == 0 || y == 0 || x == side-1 || y == side-1) return null
-        val i = y*side+x
-        if (seen[i]) continue
-        seen[i] = true
-        out[n++] = (start+y)*FRAME+start+x
-    }
-    return if (n < 26) null else Mask(out.copyOf(n),label,confidence)
 }

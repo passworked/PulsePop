@@ -94,7 +94,7 @@ internal class Display {
             val bump = (1f - elapsed/180f).coerceIn(0f,1f)
             flash.enabled = elapsed < 68
             val size = t.box.size
-            val half = max(size.y, max(size.x,size.z))*.51f
+            val half = if (t.box.cutout?.label == PERSON) size.y*.5f else max(size.y, max(size.x,size.z))*.51f
             bar.place(V(0f,half+.028f*distance,0f),Quat.identity(),uniform(distance*(1f+.22f*bump)))
             if (dummy.selfEnabled) dummy.transform().setScaleVector(uniform(1f-.2f*bump).vec())
         }
@@ -146,22 +146,22 @@ internal class Display {
     fun attach(content: SpatialViewContent, readout: Entity?) {
         content.addEntity(root)
         val target1 = slots[0].anchor
-        target1.components.set(AccessibilityComponent(label = "物品 1", value = "未发现").apply { isAccessibilityElement = true })
+        target1.components.set(AccessibilityComponent(label = "玩家轮廓 1", value = "未发现").apply { isAccessibilityElement = true })
         content.setAccessibilityActions(target1, "target.one") {}
         val target2 = slots[1].anchor
-        target2.components.set(AccessibilityComponent(label = "物品 2", value = "未发现").apply { isAccessibilityElement = true })
+        target2.components.set(AccessibilityComponent(label = "玩家轮廓 2", value = "未发现").apply { isAccessibilityElement = true })
         content.setAccessibilityActions(target2, "target.two") {}
         val target3 = slots[2].anchor
-        target3.components.set(AccessibilityComponent(label = "物品 3", value = "未发现").apply { isAccessibilityElement = true })
+        target3.components.set(AccessibilityComponent(label = "玩家轮廓 3", value = "未发现").apply { isAccessibilityElement = true })
         content.setAccessibilityActions(target3, "target.three") {}
         val target4 = slots[3].anchor
-        target4.components.set(AccessibilityComponent(label = "物品 4", value = "未发现").apply { isAccessibilityElement = true })
+        target4.components.set(AccessibilityComponent(label = "玩家轮廓 4", value = "未发现").apply { isAccessibilityElement = true })
         content.setAccessibilityActions(target4, "target.four") {}
         val target5 = slots[4].anchor
-        target5.components.set(AccessibilityComponent(label = "物品 5", value = "未发现").apply { isAccessibilityElement = true })
+        target5.components.set(AccessibilityComponent(label = "玩家轮廓 5", value = "未发现").apply { isAccessibilityElement = true })
         content.setAccessibilityActions(target5, "target.five") {}
         val target6 = slots[5].anchor
-        target6.components.set(AccessibilityComponent(label = "物品 6", value = "未发现").apply { isAccessibilityElement = true })
+        target6.components.set(AccessibilityComponent(label = "玩家轮廓 6", value = "未发现").apply { isAccessibilityElement = true })
         content.setAccessibilityActions(target6, "target.six") {}
         panel = readout
         if (readout != null) {
@@ -199,16 +199,17 @@ internal class Display {
         tracer.enabled = now < tracerUntil
         shards.forEach { it.animate(now) }
         reticle.enabled = ray != null
-        brackets.enabled = lock != null && lock.target.visible
+        brackets.enabled = lock != null && lock.target.visible && lock.target.box.cutout == null
         if (ray == null) return
         val box = lock?.target?.box
-        val at = box?.center ?: ray.at(1.35f)
+        val at = if (box?.cutout != null && !lock.assisted)
+            box.cutout.intersect(ray,box)?.let(ray::at) ?: box.center else box?.center ?: ray.at(1.35f)
         val d = (at-frame.view.ray.origin).length().coerceIn(.48f,2.75f)
         val q = root.convertRotationFrom(frame.view.rotation,null)
         val local = root.convertPositionFrom(at.vec(),null).v()
         reticle.place(local,q,uniform(d))
         assisted.enabled = lock?.assisted == true
-        if (box != null) {
+        if (box != null && brackets.selfEnabled) {
             val span = box.size.maxAxis() + .024f*d
             brackets.place(local,q,uniform(span))
         }

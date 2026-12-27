@@ -38,7 +38,7 @@ internal class MaskFlow {
         val out = ArrayList<Mask>(LIMIT)
         val next = ArrayList<Track>(LIMIT)
         fun accept(mask: Mask, missed: Int) {
-            if (mask.pixels.size !in 26..18000) return
+            if (mask.pixels.size !in 26..65536) return
             overlap.fill(0)
             var shared = 0
             for (p in mask.pixels) {
@@ -105,7 +105,7 @@ internal class MaskFlow {
             val end = (i+1) * mask.pixels.size / n
             val p = mask.pixels[start + ((i * 1103515245 + 12345) ushr 8) % (end-start)]
             val d = depth[depthIndex(p)]
-            if (d !in .24f..3.65f) continue
+            if (d !in .24f..5f) continue
             val color = rgb[p]
             red += color shr 16 and 255
             green += color shr 8 and 255
@@ -154,7 +154,7 @@ internal class MaskFlow {
         for (i in 0 until t.count) {
             val p = t.points[i] + shift
             val z = depth[depthIndex(p)]
-            if (z !in .24f..3.65f) continue
+            if (z !in .24f..5f) continue
             val previousZ = t.distances[i]
             val tolerance = .032f + previousZ * .045f
             if (z < previousZ - tolerance) nearer++

@@ -40,6 +40,10 @@ internal class Game {
         }
     }
     private fun close(a: Candidate, b: Candidate): Boolean {
+        if (a.cutout?.label == PERSON && b.cutout?.label == PERSON) {
+            val radius = (max(a.size.x,b.size.x)*.53f).coerceIn(.12f,.38f)
+            return (a.center-b.center).length() < radius
+        }
         val gate = (.46f * max(a.size.maxAxis(), b.size.maxAxis())).coerceIn(.065f, .145f)
         return (a.center - b.center).length() < gate
     }
@@ -48,6 +52,10 @@ internal class Game {
         if (slot == -1) return false
         targets[slot] = Target(slot, box, kind, now)
         return true
+    }
+    /** No room mesh, freehand mark or other COCO class can enter the live round. */
+    fun observePeople(boxes: List<Candidate>, now: Long) {
+        observe(boxes.filter { it.cutout?.label == PERSON && it.cutout.vertices.size >= 3 }, now)
     }
     fun observe(boxes: List<Candidate>, now: Long) {
         tick(now)
@@ -65,8 +73,13 @@ internal class Game {
                 val color = (src.tint-dst.tint).length()
                 val sizeDelta = (t.box.size-b.size).length()
                 if (src.label >= 0 && dst.label >= 0 && src.label != dst.label) continue
-                if (color > .52f || distance > (.085f+dt*.7f).coerceAtMost(.27f)) continue
-                if (distance > .12f && (sizeDelta > .09f || color > .28f)) continue
+                if (src.label == PERSON && dst.label == PERSON) {
+                    if (distance > (.19f+dt*1.9f).coerceAtMost(.82f) || color > .72f) continue
+                    if (distance > .33f && color > .42f) continue
+                } else {
+                    if (color > .52f || distance > (.085f+dt*.7f).coerceAtMost(.27f)) continue
+                    if (distance > .12f && (sizeDelta > .09f || color > .28f)) continue
+                }
                 pairs += Triple(distance + color*.16f + sizeDelta*.5f,i,t)
             } else if (close(t.box,b) && (dst != null || (src == null && t.kind == Kind.AUTO))) {
                 pairs += Triple(distance,i,t)
